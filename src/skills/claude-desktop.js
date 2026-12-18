@@ -1,6 +1,7 @@
 'use strict';
 
-const { join } = require('node:path');
+const { readdir } = require('node:fs/promises');
+const { join, sep } = require('node:path');
 
 function desktopRoots(home, platform = process.platform, env = process.env) {
   if (platform === 'win32') {
@@ -16,4 +17,47 @@ function desktopRoots(home, platform = process.platform, env = process.env) {
   return [join(env.XDG_CONFIG_HOME || join(home, '.config'), 'Claude')];
 }
 
-module.exports = { desktopRoots };
+async function entries(path) {
+  try {
+    return await readdir(path, { withFileTypes: true });
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR', 'ELOOP', 'EACCES', 'EPERM'].includes(error.code)) return [];
+    throw error;
+  }
+}
+
+// Desktop stores installed plugins under rpm/<account>/<org>/plugin_*/skills.
+// Only traverse real directories, stopping at each skill even if it has subfolders.
+async function desktopPluginSkills(roots, concurrency) {
+  const names = new Set();
+  let paths = roots.map(root => join(root, 'rpm'));
+  for (let level = 0; level < 3; level++) {
+    const children = [];
+    for (const path of paths) {
+      for (const entry of await entries(path)) {
+        if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+        if (level < 2) children.push(join(path, entry.name));
+        else if (entry.name.startsWith('plugin_')) children.push(join(path, entry.name, 'skills'));
+      }
+    }
+    paths = children;
+  }
+
+  const pending = paths.map(path => ({ path, name: '' }));
+  async function visit({ path, name }) {
+    const files = await entries(path);
+    if (name && files.some(file => file.name === 'SKILL.md' && file.isFile())) {
+      names.add(name);
+      return;
+    }
+    for (const entry of files) {
+      if (entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules') {
+        pending.push({ path: path + sep + entry.name, name: entry.name });
+      }
+    }
+  }
+  while (pending.length) await Promise.all(pending.splice(-concurrency).map(visit));
+  return names;
+}
+
+module.exports = { desktopRoots, desktopPluginSkills };

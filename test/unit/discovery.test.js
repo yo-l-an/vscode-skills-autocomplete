@@ -56,3 +56,31 @@ test('Desktop labels survive duplicates and disappear when the Desktop copy is r
   await fs.unlink(join(shared, 'SKILL.md'));
   assert.deepEqual(await scan(), ['/local', pdf, '/shared']);
 });
+
+test('Desktop plugins expose nested skill names without indexing skill resources', async t => {
+  const home = await fs.mkdtemp(join(tmpdir(), 'desktop-plugins-'));
+  t.after(() => fs.rm(home, { recursive: true, force: true }));
+  const root = join(home, 'Claude');
+  const account = join(root, 'rpm', 'account', 'org');
+  const plugin = join(account, 'plugin_example', 'skills');
+  const skill = join(plugin, 'productivity', 'writing-for-agents');
+  const scan = () => discover(home, undefined, [root]);
+  for (const folder of [
+    skill,
+    join(skill, 'examples', 'ignored'),
+    join(plugin, 'mobile', 'animations', 'ui', 'motion'),
+    join(plugin, 'flat'),
+    join(plugin, '.trash', 'old'),
+    join(account, 'plugin_other', 'skills', 'flat'),
+    join(account, 'other', 'skills', 'unrelated'),
+    join(home, '.agents', 'skills', 'flat'),
+  ]) {
+    await fs.mkdir(folder, { recursive: true });
+    await fs.writeFile(join(folder, 'SKILL.md'), '');
+  }
+  const expected = ['/flat', '/motion', '/writing-for-agents']
+    .map(label => ({ label, description: 'Claude Desktop' }));
+  assert.deepEqual(await scan(), expected);
+  await fs.rename(skill, join(plugin, '.trash', 'writing-for-agents'));
+  assert.deepEqual(await scan(), expected.slice(0, 2));
+});

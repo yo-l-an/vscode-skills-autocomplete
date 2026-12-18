@@ -12,7 +12,7 @@ Each suggestion uses the name of the folder containing `SKILL.md`. The extension
 
 - The `skills` folders under `~/.agents`, `~/.codex`, `~/.claude`, `~/.copilot`, `~/.cursor`, and `~/.gemini`. If set, `CODEX_HOME` overrides `~/.codex`.
 - Codex system skills and synced Claude skills.
-- Claude Desktop (Cowork) skills cached locally across accounts. A **Claude Desktop** label appears beside the command, including when another source provides the same skill. Only the command is inserted. The label indicates a local copy, regardless of whether the skill is enabled in the active account.
+- Claude Desktop (Cowork) skills and plugin skills cached locally across accounts. Nested skills such as `skills/productivity/writing-for-agents` appear as `/writing-for-agents`. The **Claude Desktop** label indicates a local copy, regardless of whether the skill is enabled in the active account. Only the command is inserted.
 - Codex and Claude plugins under `plugins/cache`. Suggestions use the form `/plugin:skill`. The extension uses the highest cached version of each plugin, even if the plugin is disabled.
 
 ## Refreshing suggestions

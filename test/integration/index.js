@@ -29,8 +29,9 @@ async function measureCompletions() {
 exports.run = async function () {
   const execute = vscode.commands.executeCommand;
   const labels = await discover(homedir(), process.env.CODEX_HOME || undefined);
-  const desktop = labels.find(item => item.description === 'Claude Desktop');
-  const label = desktop?.label || labels.find(name => name === '/animate') || labels[0];
+  const desktop = labels.find(item => item.label === '/writing-for-agents')
+    || labels.find(item => item.description === 'Claude Desktop');
+  const label = desktop?.label || labels.find(name => name === '/animate') || labels[0]?.label || labels[0];
   assert.ok(label, 'Integration test requires an installed skill');
   await vscode.extensions.getExtension(`${publisher}.${name}`).activate();
   await new Promise(resolve => setTimeout(resolve, 3000));
@@ -58,7 +59,7 @@ exports.run = async function () {
     await execute('acceptSelectedSuggestion');
     await new Promise(resolve => setTimeout(resolve, 150));
     assert.equal(doc.getText(), 'Test ' + label, language + ' completion');
-    appendFileSync(resultsFile, language + ' passed\n');
+    appendFileSync(resultsFile, language + ' passed with ' + label + '\n');
   }
   appendFileSync(resultsFile, 'Integration tests passed\n');
 };

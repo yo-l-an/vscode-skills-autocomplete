@@ -3,11 +3,12 @@
 const { readdir } = require('node:fs/promises');
 const { stat } = require('node:fs');
 const { join, sep } = require('node:path');
-const { desktopRoots } = require('./claude-desktop');
+const { desktopRoots, desktopPluginSkills } = require('./claude-desktop');
 
 const missing = error => ['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code);
 const inaccessible = error => ['EACCES', 'EPERM'].includes(error.code);
 const concurrency = 8;
+const skillName = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u;
 
 async function directories(root) {
   try {
@@ -46,12 +47,7 @@ function verify(candidates) {
           next();
         });
       }
-      if (!active) {
-        const sorted = [...labels].sort();
-        resolve(desktopLabels.size ? sorted.map(label =>
-          desktopLabels.has(label) ? { label, description: 'Claude Desktop' } : label
-        ) : sorted);
-      }
+      if (!active) resolve({ labels, desktopLabels });
     }
     next();
   });
@@ -62,7 +58,7 @@ async function discover(home, codex = join(home, '.codex'), roots = desktopRoots
   const candidates = [];
   async function collect(root, prefix = '', desktop = false) {
     for (const name of await directories(root)) {
-      if (/^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(name)) {
+      if (skillName.test(name)) {
         candidates.push({ label: '/' + prefix + name, root, name, desktop });
       }
     }
@@ -107,7 +103,20 @@ async function discover(home, codex = join(home, '.codex'), roots = desktopRoots
     plugins(join(claude, 'plugins', 'cache')),
   ]);
   for (const bucket of await directories(synced)) await collect(join(synced, bucket));
-  return verify(candidates);
+  const [{ labels, desktopLabels }, pluginNames] = await Promise.all([
+    verify(candidates),
+    desktopPluginSkills(roots, concurrency),
+  ]);
+  for (const name of pluginNames) {
+    if (!skillName.test(name)) continue;
+    const label = '/' + name;
+    labels.add(label);
+    desktopLabels.add(label);
+  }
+  const sorted = [...labels].sort();
+  return desktopLabels.size ? sorted.map(label =>
+    desktopLabels.has(label) ? { label, description: 'Claude Desktop' } : label
+  ) : sorted;
 }
 
 module.exports = { discover };
