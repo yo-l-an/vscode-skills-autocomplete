@@ -18,4 +18,4 @@ Each suggestion uses the name of the folder containing `SKILL.md`. The extension
 
 Run **Skills Autocomplete: Refresh Skills** from the Command Palette to rescan immediately.
 
-The extension also refreshes in the background when VS Code regains focus at least 5 seconds after the last scan, or when you request suggestions after 30 seconds. Cached suggestions stay available during the scan.
+The first slash command loads the list. Later requests reuse it for up to 30 seconds. If you switch back to VS Code at least 5 seconds after a scan, the next slash command checks for changes. Switching windows alone never starts a scan.

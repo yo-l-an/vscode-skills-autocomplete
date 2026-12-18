@@ -20,6 +20,7 @@
     ]
   },
   "scripts": {
+    "benchmark": "node --expose-gc test/benchmark.js",
     "test": "node --test test/*.test.js"
   }
 }

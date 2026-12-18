@@ -15,6 +15,37 @@ test('slash commands only at token boundaries', () => {
     assert.equal(slashPosition(text, text.length), -1);
   }
   assert.equal(slashPosition('test /ani here', 9), 5);
+  assert.equal(slashPosition('/later', 0), -1);
+  const command = '/' + 'a'.repeat(255) + ':' + 'b'.repeat(255);
+  const prefix = 'word '.repeat(20000);
+  assert.equal(slashPosition(prefix + command, prefix.length + command.length), prefix.length);
+  assert.equal(slashPosition(prefix + 'x/abc', prefix.length + 5), -1);
+  assert.equal(slashPosition('/a b', 4), -1);
+});
+
+test('focus changes only invalidate the cache, scans run on demand', async () => {
+  let time = 0;
+  let scans = 0;
+  const index = createIndex(async () => ['/' + ++scans], () => time);
+  index.onFocus();
+  assert.equal(scans, 0);
+  assert.deepEqual(await index.get(), ['/1']);
+  time = 4999;
+  index.onFocus();
+  assert.deepEqual(index.get(), ['/1']);
+  for (let i = 0; i < 20; i++) {
+    time += 6000;
+    index.onFocus();
+  }
+  assert.equal(scans, 1);
+  assert.deepEqual(await index.get(), ['/2']);
+  time += 5000;
+  index.onFocus();
+  assert.deepEqual(await index.get(), ['/3']);
+  time += 29999;
+  assert.deepEqual(index.get(), ['/3']);
+  time++;
+  assert.deepEqual(await index.get(), ['/4']);
 });
 
 test('local discovery, deduplication and refresh', async t => {

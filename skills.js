@@ -1,13 +1,15 @@
 'use strict';
 
-const fs = require('node:fs/promises');
-const { join } = require('node:path');
+const { readdir } = require('node:fs/promises');
+const { stat } = require('node:fs');
+const { join, sep } = require('node:path');
 
 const missing = error => ['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code);
+const concurrency = 8;
 
 async function directories(root) {
   try {
-    const entries = await fs.readdir(root, { withFileTypes: true });
+    const entries = await readdir(root, { withFileTypes: true });
     return entries.filter(entry => !entry.name.startsWith('.') &&
       (entry.isDirectory() || entry.isSymbolicLink())).map(entry => entry.name);
   } catch (error) {
@@ -16,13 +18,41 @@ async function directories(root) {
   }
 }
 
+// Keep filesystem work bounded without allocating a promise for every file.
+function verify(candidates) {
+  const labels = new Set();
+  return new Promise((resolve, reject) => {
+    let active = 0;
+    function next() {
+      while (active < concurrency && candidates.length) {
+        const { label, root, name } = candidates.pop();
+        if (labels.has(label)) continue;
+        active++;
+        // readdir returns individual path components, so no normalization is needed.
+        stat(root + sep + name + sep + 'SKILL.md', (error, info) => {
+          active--;
+          if (error && !missing(error)) {
+            candidates.length = 0;
+            reject(error);
+            return;
+          }
+          if (info?.isFile()) labels.add(label);
+          next();
+        });
+      }
+      if (!active) resolve([...labels].sort());
+    }
+    next();
+  });
+}
+
 // Only visit known installation layouts. Never descend into skill resources.
 async function discover(home, codex = join(home, '.codex')) {
   const candidates = [];
   async function collect(root, prefix = '') {
     for (const name of await directories(root)) {
       if (/^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(name)) {
-        candidates.push({ label: '/' + prefix + name, file: join(root, name, 'SKILL.md') });
+        candidates.push({ label: '/' + prefix + name, root, name });
       }
     }
   }
@@ -30,11 +60,14 @@ async function discover(home, codex = join(home, '.codex')) {
   async function plugins(cache) {
     for (const market of await directories(cache)) {
       const base = join(cache, market);
-      for (const plugin of await directories(base)) {
-        const root = join(base, plugin);
-        const versions = await directories(root);
-        versions.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
-        if (versions.length) await collect(join(root, versions[0], 'skills'), plugin + ':');
+      const names = await directories(base);
+      for (let i = 0; i < names.length; i += concurrency) {
+        await Promise.all(names.slice(i, i + concurrency).map(async plugin => {
+          const root = base + sep + plugin;
+          const versions = await directories(root);
+          versions.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+          if (versions.length) await collect(root + sep + versions[0] + sep + 'skills', plugin + ':');
+        }));
       }
     }
   }
@@ -50,31 +83,19 @@ async function discover(home, codex = join(home, '.codex')) {
     plugins(join(claude, 'plugins', 'cache')),
   ]);
   for (const bucket of await directories(synced)) await collect(join(synced, bucket));
-
-  const labels = new Set();
-  async function worker() {
-    while (candidates.length) {
-      const { label, file } = candidates.pop();
-      if (labels.has(label)) continue;
-      try {
-        if ((await fs.stat(file)).isFile()) labels.add(label);
-      } catch (error) {
-        if (!missing(error)) throw error;
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: 8 }, worker));
-  return [...labels].sort();
+  return verify(candidates);
 }
 
-function createIndex(scan) {
+function createIndex(scan, now = Date.now) {
   let labels;
   let pending;
   let lastAttempt = -Infinity;
+  let stale = false;
 
   function refresh() {
     if (!pending) {
-      lastAttempt = Date.now();
+      stale = false;
+      lastAttempt = now();
       pending = scan().then(next => {
         labels = next;
         return labels;
@@ -83,28 +104,34 @@ function createIndex(scan) {
     return pending;
   }
 
-  function warm(maxAge) {
-    if (Date.now() - lastAttempt >= maxAge) {
-      refresh().catch(error => console.warn('Skills Autocomplete', error));
-    }
-  }
-
   return {
     refresh,
-    warm,
+    onFocus() {
+      if (now() - lastAttempt >= 5000) stale = true;
+    },
     get() {
       if (!labels) return refresh();
-      warm(30000);
+      if (!pending && (stale || now() - lastAttempt >= 30000)) {
+        return refresh().catch(error => {
+          console.warn('Skills Autocomplete', error);
+          return labels;
+        });
+      }
       return labels;
     },
   };
 }
 
+// Allow two 255-character directory names plus the slash and plugin separator.
+const maxCommandLength = 512;
+
 function slashPosition(line, cursor) {
-  let start = cursor;
-  while (start && /[\p{L}\p{N}_.:-]/u.test(line[start - 1])) start--;
-  if (!start || line[start - 1] !== '/') return -1;
-  return start === 1 || /[\s([{"'\u00ab>]/.test(line[start - 2]) ? start - 1 : -1;
+  if (!cursor) return -1;
+  const offset = Math.max(0, cursor - maxCommandLength);
+  const start = offset + line.slice(offset, cursor).lastIndexOf('/');
+  if (start < offset || (start > 0 && !/[\s([{"'\u00ab>]/.test(line[start - 1]))) return -1;
+  if (start + 1 === cursor) return start;
+  return /^[\p{L}\p{N}_.:-]+$/u.test(line.slice(start + 1, cursor)) ? start : -1;
 }
 
 module.exports = { createIndex, discover, slashPosition };

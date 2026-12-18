@@ -4,27 +4,34 @@ const vscode = require('vscode');
 const { homedir } = require('node:os');
 const { createIndex, discover, slashPosition } = require('./skills');
 
+function completionItems(labels, position, start) {
+  const range = new vscode.Range(position.with({ character: start }), position);
+  const kind = vscode.CompletionItemKind.Function;
+  return labels.map(label => ({ label, range, kind }));
+}
+
 function activate(context) {
   const index = createIndex(() => discover(homedir(), process.env.CODEX_HOME || undefined));
-  index.warm(0);
 
   const provider = {
-    async provideCompletionItems(document, position, token) {
+    provideCompletionItems(document, position, token) {
+      if (token.isCancellationRequested) return;
       const line = document.lineAt(position.line).text;
       const start = slashPosition(line, position.character);
       if (start < 0) return;
 
-      const labels = await index.get();
-      if (token.isCancellationRequested) return;
-      const range = new vscode.Range(position.with({ character: start }), position);
-      return labels.map(label => ({ label, range, kind: vscode.CompletionItemKind.Function }));
+      const labels = index.get();
+      if (Array.isArray(labels)) return completionItems(labels, position, start);
+      return labels.then(names => {
+        if (!token.isCancellationRequested) return completionItems(names, position, start);
+      });
     },
   };
 
   context.subscriptions.push(
     vscode.languages.registerCompletionItemProvider(['markdown', 'plaintext'], provider, '/'),
     vscode.window.onDidChangeWindowState(state => {
-      if (state.focused) index.warm(5000);
+      if (state.focused) index.onFocus();
     }),
     vscode.commands.registerCommand('skillsAutocomplete.refresh', async () => {
       try {
