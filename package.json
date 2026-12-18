@@ -5,6 +5,13 @@
   "version": "1.0.0",
   "publisher": "yo-l-an",
   "author": "yo-l-an",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yo-l-an/vscode-skills-autocomplete.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yo-l-an/vscode-skills-autocomplete/issues"
+  },
   "keywords": ["skills", "SKILL.md", "autocomplete", "markdown", "plaintext", "codex", "claude", "copilot"],
   "engines": { "vscode": "^1.85.0" },
   "categories": ["Other"],
