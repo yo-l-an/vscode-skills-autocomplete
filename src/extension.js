@@ -2,7 +2,9 @@
 
 const vscode = require('vscode');
 const { homedir } = require('node:os');
-const { createIndex, discover, slashPosition } = require('./skills');
+const { createIndex } = require('./skills/cache');
+const { discover } = require('./skills/discovery');
+const { slashPosition } = require('./slash-command');
 
 function completionItems(labels, position, start) {
   const range = new vscode.Range(position.with({ character: start }), position);

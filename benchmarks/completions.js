@@ -1,16 +1,19 @@
 'use strict';
 
-// Run with node --expose-gc test/benchmark.js [extension directory].
+// Run with npm run benchmark -- [extension directory].
 const { resolve, join } = require('node:path');
 const { homedir } = require('node:os');
 const { performance } = require('node:perf_hooks');
 const { createRequire } = require('node:module');
 const { compileFunction } = require('node:vm');
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
 
 const root = resolve(process.argv[2] || '.');
-const { discover } = require(join(root, 'skills'));
+const filename = require.resolve(root);
+const discovery = join(root, 'src/skills/discovery.js');
+// Support comparisons against earlier versions with a single skills.js file.
+const { discover } = require(existsSync(discovery) ? discovery : join(root, 'skills'));
 const scan = () => discover(homedir(), process.env.CODEX_HOME || undefined);
 const median = values => values.sort((a, b) => a - b)[values.length >> 1];
 
@@ -55,7 +58,6 @@ async function main() {
     CompletionItemKind: { Function: 2 },
     Range: class { constructor(start, end) { this.start = start; this.end = end; } },
   };
-  const filename = join(root, 'extension.js');
   const localRequire = createRequire(filename);
   const load = compileFunction(readFileSync(filename, 'utf8'), ['require', 'module'], { filename });
   const extension = {};

@@ -10,7 +10,7 @@
   "categories": ["Other"],
   "extensionKind": ["ui"],
   "activationEvents": ["onLanguage:markdown", "onLanguage:plaintext"],
-  "main": "./extension.js",
+  "main": "./src/extension.js",
   "contributes": {
     "commands": [
       {
@@ -20,7 +20,8 @@
     ]
   },
   "scripts": {
-    "benchmark": "node --expose-gc test/benchmark.js",
-    "test": "node --test test/*.test.js"
+    "benchmark": "node --expose-gc benchmarks/completions.js",
+    "test": "node --test test/unit/*.test.js",
+    "test:integration": "node test/integration/run.js"
   }
 }

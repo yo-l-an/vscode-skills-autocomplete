@@ -1,5 +1,4 @@
 **
-!extension.js
-!skills.js
+!src/**/*.js
 !package.json
 !README.md

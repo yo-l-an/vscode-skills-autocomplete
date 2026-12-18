@@ -2,12 +2,13 @@
 
 const assert = require('node:assert/strict');
 const vscode = require('vscode');
-const { discover } = require('../skills');
+const { discover } = require('../../src/skills/discovery');
 const { homedir } = require('node:os');
-const { publisher, name } = require('../package.json');
+const { publisher, name } = require('../../package.json');
 const { performance } = require('node:perf_hooks');
 const { appendFileSync } = require('node:fs');
-const resultsFile = __dirname + '/../.vscode-test/results.txt';
+const { join } = require('node:path');
+const resultsFile = join(__dirname, '../../.vscode-test/integration-results.txt');
 
 async function measureCompletions() {
   const doc = await vscode.workspace.openTextDocument({ language: 'plaintext', content: 'Test /' });
@@ -57,4 +58,5 @@ exports.run = async function () {
     assert.equal(doc.getText(), 'Test ' + label, language + ' completion');
     appendFileSync(resultsFile, language + ' passed\n');
   }
+  appendFileSync(resultsFile, 'Integration tests passed\n');
 };
