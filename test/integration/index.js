@@ -29,7 +29,8 @@ async function measureCompletions() {
 exports.run = async function () {
   const execute = vscode.commands.executeCommand;
   const labels = await discover(homedir(), process.env.CODEX_HOME || undefined);
-  const label = labels.find(name => name === '/animate') || labels[0];
+  const desktop = labels.find(item => item.description === 'Claude Desktop');
+  const label = desktop?.label || labels.find(name => name === '/animate') || labels[0];
   assert.ok(label, 'Integration test requires an installed skill');
   await vscode.extensions.getExtension(`${publisher}.${name}`).activate();
   await new Promise(resolve => setTimeout(resolve, 3000));
@@ -43,8 +44,9 @@ exports.run = async function () {
     await new Promise(resolve => setTimeout(resolve, 300));
     await execute('type', { text: '/' });
     const results = await execute('vscode.executeCompletionItemProvider', doc.uri, new vscode.Position(0, 6), '/');
-    const item = results.items.find(item => item.label === label);
+    const item = results.items.find(item => (item.label.label ?? item.label) === label);
     assert.ok(item, language + ' provider');
+    if (desktop) assert.equal(item.label.description, 'Claude Desktop');
     assert.equal(doc.getText(item.range), '/', language + ' replacement range');
     await new Promise(resolve => setTimeout(resolve, 500));
     for (const char of label.slice(1, -1)) {
