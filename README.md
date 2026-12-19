@@ -4,9 +4,13 @@ Type `/` at the start of a line or after a space in a Markdown or plain text fil
 
 If suggestions are disabled, press Ctrl+Space to trigger them manually. For Markdown, use the text editor instead of the preview.
 
+## Preview a skill
+
+Highlight a skill and press **Ctrl+Space** while the suggestion list is open, or click the **>** icon. The details pane shows the description and follows your selection as you move with the arrow keys. Press **Ctrl+Space** again to close it.
+
 ## How it finds skills
 
-Each suggestion uses the name of the folder containing `SKILL.md`. The extension checks that the file exists without reading or running its contents. Duplicate names appear only once.
+Each suggestion uses the name of the folder containing `SKILL.md`. Duplicate names appear only once. Discovery checks file names only. When VS Code requests details, the extension reads up to 8 KiB from the selected file to find the `description` in its YAML front matter. Skills are never executed.
 
 ### Local sources
 

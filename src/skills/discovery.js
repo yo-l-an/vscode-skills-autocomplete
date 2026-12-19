@@ -23,34 +23,40 @@ async function directories(root) {
 
 // Keep filesystem work bounded without allocating a promise for every file.
 function verify(candidates) {
-  const labels = new Set();
-  const desktopLabels = new Set();
+  const skills = new Map();
   return new Promise((resolve, reject) => {
     let active = 0;
     function next() {
       while (active < concurrency && candidates.length) {
         const { label, root, name, desktop } = candidates.pop();
-        if (desktop ? desktopLabels.has(label) : labels.has(label)) continue;
+        const directory = root + sep + name;
+        if (!preferred(skills.get(label), directory, desktop)) continue;
         active++;
         // readdir returns individual path components, so no normalization is needed.
-        stat(root + sep + name + sep + 'SKILL.md', (error, info) => {
+        stat(directory + sep + 'SKILL.md', (error, info) => {
           active--;
           if (error && !missing(error) && !(desktop && inaccessible(error))) {
             candidates.length = 0;
             reject(error);
             return;
           }
-          if (info?.isFile()) {
-            labels.add(label);
-            if (desktop) desktopLabels.add(label);
+          if (info?.isFile() && preferred(skills.get(label), directory, desktop)) {
+            skills.set(label, { directory, desktop });
           }
           next();
         });
       }
-      if (!active) resolve({ labels, desktopLabels });
+      if (!active) resolve(skills);
     }
     next();
   });
+}
+
+// Choose the same description regardless of which filesystem request finishes first.
+function preferred(current, directory, desktop) {
+  if (!current) return true;
+  if (desktop !== current.desktop) return desktop;
+  return directory < current.directory;
 }
 
 // Only visit known installation layouts. Never descend into skill resources.
@@ -103,20 +109,20 @@ async function discover(home, codex = join(home, '.codex'), roots = desktopRoots
     plugins(join(claude, 'plugins', 'cache')),
   ]);
   for (const bucket of await directories(synced)) await collect(join(synced, bucket));
-  const [{ labels, desktopLabels }, pluginNames] = await Promise.all([
+  const [skills, pluginsByName] = await Promise.all([
     verify(candidates),
     desktopPluginSkills(roots, concurrency),
   ]);
-  for (const name of pluginNames) {
+  for (const [name, directory] of pluginsByName) {
     if (!skillName.test(name)) continue;
     const label = '/' + name;
-    labels.add(label);
-    desktopLabels.add(label);
+    if (preferred(skills.get(label), directory, true)) skills.set(label, { directory, desktop: true });
   }
-  const sorted = [...labels].sort();
-  return desktopLabels.size ? sorted.map(label =>
-    desktopLabels.has(label) ? { label, description: 'Claude Desktop' } : label
-  ) : sorted;
+  return [...skills.keys()].sort().map(command => {
+    const { directory, desktop } = skills.get(command);
+    const label = desktop ? { label: command, description: 'Claude Desktop' } : command;
+    return { label, directory };
+  });
 }
 
 module.exports = { discover };

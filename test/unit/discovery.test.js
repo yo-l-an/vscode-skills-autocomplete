@@ -26,9 +26,11 @@ test('local discovery, deduplication and refresh', async t => {
   await add('.codex/plugins/cache/market/demo/1.9/skills/old');
   await add('.codex/plugins/cache/market/demo/1.10/skills/new');
   await fs.mkdir(join(home, '.agents/skills/empty'));
-  assert.deepEqual(await index.refresh(), ['/animate', '/core', '/demo:new', '/example']);
+  const skills = await index.refresh();
+  assert.deepEqual(skills.map(skill => skill.label), ['/animate', '/core', '/demo:new', '/example']);
+  assert.equal(skills[2].directory, join(home, '.codex/plugins/cache/market/demo/1.10/skills/new'));
   await fs.unlink(join(home, '.codex/skills/.system/core/SKILL.md'));
-  assert.deepEqual(await index.refresh(), ['/animate', '/demo:new', '/example']);
+  assert.deepEqual((await index.refresh()).map(skill => skill.label), ['/animate', '/demo:new', '/example']);
 });
 
 test('Desktop labels survive duplicates and disappear when the Desktop copy is removed', async t => {
@@ -52,9 +54,13 @@ test('Desktop labels survive duplicates and disappear when the Desktop copy is r
   await add(join(accounts, 'second', '.aside', 'skills', 'old'));
   await fs.mkdir(join(accounts, 'second', 'skills', 'local'));
   const pdf = { label: '/pdf', description: 'Claude Desktop' };
-  assert.deepEqual(await scan(), ['/local', pdf, { label: '/shared', description: 'Claude Desktop' }]);
+  const skills = await scan();
+  assert.deepEqual(skills.map(skill => skill.label), ['/local', pdf, { label: '/shared', description: 'Claude Desktop' }]);
+  assert.equal(skills[2].directory, shared);
   await fs.unlink(join(shared, 'SKILL.md'));
-  assert.deepEqual(await scan(), ['/local', pdf, '/shared']);
+  const refreshed = await scan();
+  assert.deepEqual(refreshed.map(skill => skill.label), ['/local', pdf, '/shared']);
+  assert.equal(refreshed[2].directory, join(home, '.claude/skills/synced/bucket/shared'));
 });
 
 test('Desktop plugins expose nested skill names without indexing skill resources', async t => {
@@ -80,7 +86,9 @@ test('Desktop plugins expose nested skill names without indexing skill resources
   }
   const expected = ['/flat', '/motion', '/writing-for-agents']
     .map(label => ({ label, description: 'Claude Desktop' }));
-  assert.deepEqual(await scan(), expected);
+  const skills = await scan();
+  assert.deepEqual(skills.map(item => item.label), expected);
+  assert.equal(skills[2].directory, skill);
   await fs.rename(skill, join(plugin, '.trash', 'writing-for-agents'));
-  assert.deepEqual(await scan(), expected.slice(0, 2));
+  assert.deepEqual((await scan()).map(item => item.label), expected.slice(0, 2));
 });

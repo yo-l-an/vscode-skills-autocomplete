@@ -46,7 +46,7 @@ async function main() {
   const initial = process.memoryUsage().heapUsed;
   for (let i = 0; i < 80; i++) copies.push(await scan());
   global.gc();
-  console.log('Retained B/label list (estimate)', Math.round((process.memoryUsage().heapUsed - initial) / copies.length));
+  console.log('Retained B/skill list (estimate)', Math.round((process.memoryUsage().heapUsed - initial) / copies.length));
   assert.deepEqual(copies.at(-1), labels);
 
   // Isolate the extension's work from the editor, IPC and other providers.
@@ -69,7 +69,17 @@ async function main() {
     const position = { line: 0, character: text.length, with: change => change };
     const token = { isCancellationRequested: false };
     const invoke = () => provider.provideCompletionItems(doc, position, token);
-    if (text.endsWith('/')) assert.deepEqual((await invoke()).map(item => item.label), labels);
+    if (text.endsWith('/')) {
+      const items = await invoke();
+      assert.deepEqual(items.map(item => item.label), labels.map(skill => skill.directory ? skill.label : skill));
+      if (items.length && provider.resolveCompletionItem) {
+        assert.ok(items.every(item => item.documentation === undefined));
+        await measure('Resolve selected skill', async () => {
+          const item = await provider.resolveCompletionItem({ ...items[0] }, token);
+          return item.documentation.length;
+        }, 1);
+      }
+    }
     await measure(text.length > 100 ? 'Long token' : text, async n => {
       let count = 0;
       for (let i = 0; i < n; i++) {

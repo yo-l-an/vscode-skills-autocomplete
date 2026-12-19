@@ -4,12 +4,13 @@ const vscode = require('vscode');
 const { homedir } = require('node:os');
 const { createIndex } = require('./skills/cache');
 const { discover } = require('./skills/discovery');
+const { readDescription } = require('./skills/description');
 const { slashPosition } = require('./slash-command');
 
-function completionItems(labels, position, start) {
+function completionItems(skills, position, start) {
   const range = new vscode.Range(position.with({ character: start }), position);
   const kind = vscode.CompletionItemKind.Function;
-  return labels.map(label => ({ label, range, kind }));
+  return skills.map(({ label, directory }) => ({ label, range, kind, directory }));
 }
 
 function activate(context) {
@@ -22,11 +23,17 @@ function activate(context) {
       const start = slashPosition(line, position.character);
       if (start < 0) return;
 
-      const labels = index.get();
-      if (Array.isArray(labels)) return completionItems(labels, position, start);
-      return labels.then(names => {
-        if (!token.isCancellationRequested) return completionItems(names, position, start);
+      const skills = index.get();
+      if (Array.isArray(skills)) return completionItems(skills, position, start);
+      return skills.then(results => {
+        if (!token.isCancellationRequested) return completionItems(results, position, start);
       });
+    },
+    async resolveCompletionItem(item, token) {
+      const description = await readDescription(item.directory, token);
+      if (token.isCancellationRequested) return;
+      item.documentation = description || 'No description available for this skill.';
+      return item;
     },
   };
 

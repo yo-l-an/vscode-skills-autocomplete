@@ -29,7 +29,7 @@ async function entries(path) {
 // Desktop stores installed plugins under rpm/<account>/<org>/plugin_*/skills.
 // Only traverse real directories, stopping at each skill even if it has subfolders.
 async function desktopPluginSkills(roots, concurrency) {
-  const names = new Set();
+  const skills = new Map();
   let paths = roots.map(root => join(root, 'rpm'));
   for (let level = 0; level < 3; level++) {
     const children = [];
@@ -47,7 +47,7 @@ async function desktopPluginSkills(roots, concurrency) {
   async function visit({ path, name }) {
     const files = await entries(path);
     if (name && files.some(file => file.name === 'SKILL.md' && file.isFile())) {
-      names.add(name);
+      if (!skills.has(name) || path < skills.get(name)) skills.set(name, path);
       return;
     }
     for (const entry of files) {
@@ -57,7 +57,7 @@ async function desktopPluginSkills(roots, concurrency) {
     }
   }
   while (pending.length) await Promise.all(pending.splice(-concurrency).map(visit));
-  return names;
+  return skills;
 }
 
 module.exports = { desktopRoots, desktopPluginSkills };
