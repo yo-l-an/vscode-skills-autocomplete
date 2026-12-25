@@ -1,8 +1,8 @@
 # Skills Autocomplete
 
-Type `/` at the start of a line or after a space in a Markdown or plain text file. VS Code narrows the list of local skills as you type. For example, if you have the `animate` skill installed, type `/ani`, select `/animate`, and press Enter or Tab to insert it.
+Type `/` at the start of a line, after a space, or after an inline-code backtick in a Markdown or plain text file. VS Code narrows the list of local skills as you type. For example, if you have the `animate` skill installed, type `/ani`, select `/animate`, and press Enter or Tab to insert it.
 
-If suggestions are disabled, press Ctrl+Space to trigger them manually. For Markdown, use the text editor instead of the preview.
+To get suggestions after other punctuation, such as `(/ani` or `"/ani`, or if suggestions are disabled, press Ctrl+Space. Ctrl+Space still ignores a slash inside a word or path, such as `a/b`. For Markdown, use the text editor instead of the preview.
 
 ## Preview a skill
 

@@ -56,6 +56,7 @@ async function main() {
     commands: { registerCommand(_, fn) { refresh = fn; } },
     window: { onDidChangeWindowState() {}, setStatusBarMessage() {} },
     CompletionItemKind: { Function: 2 },
+    CompletionTriggerKind: { Invoke: 0, TriggerCharacter: 1 },
     Range: class { constructor(start, end) { this.start = start; this.end = end; } },
   };
   const localRequire = createRequire(filename);
@@ -68,7 +69,8 @@ async function main() {
     const doc = { lineAt: () => ({ text }) };
     const position = { line: 0, character: text.length, with: change => change };
     const token = { isCancellationRequested: false };
-    const invoke = () => provider.provideCompletionItems(doc, position, token);
+    const context = { triggerKind: vscode.CompletionTriggerKind.TriggerCharacter };
+    const invoke = () => provider.provideCompletionItems(doc, position, token, context);
     if (text.endsWith('/')) {
       const items = await invoke();
       assert.deepEqual(items.map(item => item.label), labels.map(skill => skill.directory ? skill.label : skill));

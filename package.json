@@ -2,7 +2,7 @@
   "name": "skills-autocomplete",
   "displayName": "Skills Autocomplete",
   "description": "Type / to autocomplete local skill names in Markdown and plain text files.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "yo-l-an",
   "author": "yo-l-an",
   "repository": {

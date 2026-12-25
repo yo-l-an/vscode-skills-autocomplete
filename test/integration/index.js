@@ -28,6 +28,20 @@ async function measureCompletions() {
   appendFileSync(resultsFile, `Completion command (ms): first ${first.toFixed(2)}, median ${median.toFixed(2)}, p95 ${times[37].toFixed(2)}\n`);
 }
 
+async function checkBoundaries(label) {
+  const has = results => results.items.some(item => commandName(item) === label);
+  const complete = async (content, trigger) => {
+    const doc = await vscode.workspace.openTextDocument({ language: 'markdown', content });
+    const position = new vscode.Position(0, content.length);
+    return vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, position, trigger);
+  };
+  assert.ok(has(await complete('Run `/', '/')), 'backtick boundary');
+  assert.ok(!has(await complete('See (/', '/')), 'typed slash after punctuation');
+  assert.ok(has(await complete('See (/', undefined)), 'Ctrl+Space after punctuation');
+  assert.ok(!has(await complete('a/', undefined)), 'Ctrl+Space inside a path');
+  appendFileSync(resultsFile, 'Boundary checks passed\n');
+}
+
 exports.run = async function () {
   const execute = vscode.commands.executeCommand;
   const skills = await discover(homedir(), process.env.CODEX_HOME || undefined);
@@ -40,6 +54,7 @@ exports.run = async function () {
   await vscode.extensions.getExtension(`${publisher}.${name}`).activate();
   await new Promise(resolve => setTimeout(resolve, 3000));
   await measureCompletions();
+  await checkBoundaries(label);
   await execute('skillsAutocomplete.refresh');
   for (const language of ['markdown', 'plaintext']) {
     const doc = await vscode.workspace.openTextDocument({ language, content: 'Test ' });

@@ -17,10 +17,11 @@ function activate(context) {
   const index = createIndex(() => discover(homedir(), process.env.CODEX_HOME || undefined));
 
   const provider = {
-    provideCompletionItems(document, position, token) {
+    provideCompletionItems(document, position, token, context) {
       if (token.isCancellationRequested) return;
       const line = document.lineAt(position.line).text;
-      const start = slashPosition(line, position.character);
+      const invoked = context?.triggerKind === vscode.CompletionTriggerKind.Invoke;
+      const start = slashPosition(line, position.character, { invoked });
       if (start < 0) return;
 
       const skills = index.get();
